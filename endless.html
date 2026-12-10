@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>버거 뿌리기 무한 — 사파이어 Zerø</title>
+<style>
+  :root { --bg:#070D1F; --panel:#0F1A38; --text:#DCE6FF; --accent:#5CC8FF; --btn:#2E7BFF; --curse:#7A5CFF; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; overflow:hidden; touch-action:none; }
+  #wrap { position:relative; width:100%; height:100%; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud { position:absolute; top:10px; left:0; right:0; display:flex; justify-content:center; gap:18px;
+    font-size:18px; font-weight:700; pointer-events:none; text-shadow:0 2px 4px #000a; }
+  #hCurse { color:#B9A6FF; }
+  .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#070D1Fcc; }
+  .card { background:var(--panel); border:2px solid #2a3d73; border-radius:16px; padding:24px 22px; width:min(92vw,420px);
+    text-align:center; box-shadow:0 10px 30px #0008; }
+  .card h1 { margin:0 0 8px; font-size:24px; color:var(--accent); }
+  .card p { margin:8px 0; line-height:1.55; font-size:15px; }
+  .card small { color:#8fa3d6; }
+  .big { font-size:40px; font-weight:800; color:#FFD36B; margin:6px 0; }
+  button { margin-top:14px; background:var(--btn); color:#fff; border:none; border-radius:10px; padding:12px 22px;
+    font-size:17px; font-weight:700; cursor:pointer; }
+  button:active { transform:scale(.97); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div id="hud"><span id="hScore">🍔 0점</span><span id="hLife">❤❤❤</span><span id="hCurse"></span><span id="hLevel"></span></div>
+
+  <div id="start" class="overlay">
+    <div class="card">
+      <h1>버거 뿌리기 · 무한</h1>
+      <p>떨어지는 버거를 접시로 받아요.<br>버거 하나에 <b>2점</b>, 몇 점까지 갈 수 있을까요?</p>
+      <p><small>버거를 3개 떨어뜨리면 끝<br>
+      <b style="color:#B9A6FF">저주받은 사파이어</b>를 받으면 다음 버거 5개가 파랗게 물들어요<br>더 빨리 떨어지고, 받아도 1점뿐<br>
+      50점마다 축하와 함께 한 단계 더 어려워져요<br>
+      PC: 마우스 / 폰: 손가락으로 좌우 이동</small></p>
+      <p id="bestStart"><small></small></p>
+      <button id="btnStart">시작</button>
+    </div>
+  </div>
+
+  <div id="over" class="overlay hidden">
+    <div class="card">
+      <h1>끝!</h1>
+      <p>점수</p>
+      <div class="big" id="overScore">0</div>
+      <p id="overBest"></p>
+      <a href="https://playinit.net/games/sapphirezero" target="_blank" rel="noopener"><img src="sapphire.gif" alt="사파이어 Zerø" style="width:100%;border-radius:10px;margin-top:8px;display:block"></a>
+      <p><small>사파이어 Zerø 정식 출시도 기다려 주세요!<br>위 그림을 누르면 데모로 가요</small></p>
+      <button id="btnRetry">다시 하기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const LIVES = 3;        // 놓쳐도 되는 버거 수
+const CURSE_COUNT = 5;  // 사파이어를 받으면 빨라지는 버거 수
+const CURSE_SPEED = 1.6;
+const STEP = 50;        // 이 점수마다 축하 효과 + 한 단계 어려워짐
+
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+let W = 0, H = 0;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", resize); resize();
+
+// 최고 기록 (브라우저마다 따로, 저장이 막혀 있으면 이번 판만)
+let best = 0;
+try { best = Number(localStorage.getItem("sap_burger_best") || 0); } catch (e) {}
+function saveBest() { try { localStorage.setItem("sap_burger_best", String(best)); } catch (e) {} }
+function showBestStart() { document.querySelector("#bestStart small").textContent = best > 0 ? "최고 기록: " + best + "점" : ""; }
+showBestStart();
+
+let plateX = W / 2, targetX = W / 2;
+function setTarget(clientX) { const r = cv.getBoundingClientRect(); targetX = clientX - r.left; }
+cv.addEventListener("pointermove", e => setTarget(e.clientX));
+cv.addEventListener("pointerdown", e => setTarget(e.clientX));
+window.addEventListener("keydown", e => { if (e.key === "ArrowLeft") targetX -= 60; if (e.key === "ArrowRight") targetX += 60; });
+
+let items = [], pops = [], sparks = [], banner = null, flash = 0, level = 0, score = 0, caught = 0, lives = LIVES, curse = 0, spawnT = 0, playing = false, last = 0, elapsed = 0;
+
+function plateW() { return Math.max(100, Math.min(160, W * 0.24)); }
+function plateY() { return H - 70; }
+// 접시 가운데가 갈 수 있는 범위 안에서만 떨어지게 → 화면 끝에 끼어서 못 받는 버거 없음
+function minX() { return plateW() / 2; }
+function maxX() { return W - plateW() / 2; }
+
+// 기본 낙하 속도: 시간이 갈수록 천천히 빨라짐
+function baseSpeed() { return (170 + Math.min(260, elapsed * 3.2 + caught * 2.5)) * (1 + 0.12 * level); }
+
+function arrivalTime(it) { return (plateY() - it.y) / it.vy; }
+
+function spawn() {
+  const gem = caught >= 5 && Math.random() < Math.min(0.3, 0.15 + 0.03 * level);
+  let vy = baseSpeed() + Math.random() * 40;
+  let cursed = false;
+  if (!gem && curse > 0) { vy *= CURSE_SPEED; curse--; cursed = true; }
+  // 겹침 방지: 이미 떨어지는 것들과 도착 시각이 비슷하면, 접시가 닿을 수 있는 가까운 곳에만 놓음
+  const travel = (plateY() + 30) / vy;
+  let x = 0, ok = false;
+  for (let tries = 0; tries < 12 && !ok; tries++) {
+    x = minX() + Math.random() * Math.max(1, maxX() - minX());
+    ok = true;
+    for (const o of items) {
+      const dt = Math.abs(arrivalTime(o) - travel);
+      const dx = Math.abs(o.x - x);
+      if (o.y < 90 && dx < 70) { ok = false; break; }            // 같은 자리에서 겹쳐 출발 금지
+      const reach = 420 * dt + plateW() * 0.6;                    // 그 사이 접시가 갈 수 있는 거리
+      if (!gem && !o.gem && dt < 0.6 && dx > reach) { ok = false; break; } // 동시에 멀리 떨어지면 둘 다 못 받음
+    }
+  }
+  items.push({ x, y: -30, vy, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 3, gem, cursed, r: gem ? 16 : 22 });
+}
+
+function drawBurger(x, y, r, rot, cursed) {
+  // 저주받은 버거는 사파이어처럼 파랗게
+  const c = cursed
+    ? { top:"#4F86FF", seed:"#CFE0FF", leaf:"#5FB8FF", patty:"#2F5FD8", shine:"#7FA6FF", bottom:"#4677EE" }
+    : { top:"#E8A84A", seed:"#FFF2C9", leaf:"#6CCF4F", patty:"#C9772B", shine:"#E39A45", bottom:"#E0A045" };
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(rot) * 0.3);
+  if (cursed) { ctx.fillStyle = "#3D7CFF33"; ctx.beginPath(); ctx.arc(0, 0, r * 1.4, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = c.top; ctx.beginPath(); ctx.ellipse(0, -r * 0.35, r, r * 0.55, 0, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = c.seed; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.ellipse(i * r * 0.3, -r * 0.62 + Math.abs(i) * 2, 2, 1.3, 0.4 * i, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = c.leaf; ctx.beginPath(); ctx.ellipse(0, -r * 0.3, r * 1.05, r * 0.18, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = c.patty; ctx.beginPath(); ctx.ellipse(0, -r * 0.05, r * 1.08, r * 0.27, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = c.shine; ctx.beginPath(); ctx.ellipse(-r * 0.2, -r * 0.12, r * 0.5, r * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = c.bottom; ctx.beginPath(); ctx.roundRect(-r, r * 0.18, r * 2, r * 0.38, r * 0.18); ctx.fill();
+  ctx.restore();
+}
+
+function drawGem(x, y, r, rot, t) {
+  ctx.save(); ctx.translate(x, y);
+  const glow = 0.35 + 0.25 * Math.sin(t * 0.008);
+  ctx.fillStyle = "rgba(122,92,255," + glow + ")"; ctx.beginPath(); ctx.arc(0, 0, r * 1.7, 0, Math.PI * 2); ctx.fill();
+  ctx.rotate(rot);
+  ctx.fillStyle = "#3D7CFF"; ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#9CC8FF"; ctx.beginPath(); ctx.moveTo(-r * 0.4, -r * 0.5); ctx.lineTo(r * 0.2, -r * 0.6); ctx.lineTo(-r * 0.1, -r * 0.1); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawPlate() {
+  const w = plateW(), y = plateY();
+  ctx.fillStyle = "#0004"; ctx.beginPath(); ctx.ellipse(plateX, y + 16, w * 0.55, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#F4F7FF"; ctx.beginPath(); ctx.ellipse(plateX, y, w / 2, 14, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = curse > 0 ? "#B9A6FF" : "#5CC8FF"; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(plateX, y, w / 2 - 8, 9, 0, 0, Math.PI * 2); ctx.stroke();
+}
+
+function drawBg(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, curse > 0 ? "#1A1240" : "#0B1636"); g.addColorStop(1, "#070D1F");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#5CC8FF22";
+  for (let i = 0; i < 40; i++) { const sx = (i * 97.3) % W, sy = ((i * 53.1) + t * 0.01 * (1 + i % 3)) % H; ctx.fillRect(sx, sy, 2, 2); }
+}
+
+function hud() {
+  document.getElementById("hScore").textContent = "🍔 " + score + "점";
+  document.getElementById("hLife").textContent = "❤".repeat(Math.max(0, lives)) + "♡".repeat(LIVES - Math.max(0, lives));
+  document.getElementById("hCurse").textContent = curse > 0 ? "저주 " + curse : "";
+  document.getElementById("hLevel").textContent = level > 0 ? "단계 " + (level + 1) : "";
+}
+
+// 50점마다: 화면 번쩍 + 불꽃 + 가운데 큰 글씨, 그리고 한 단계 어려워짐
+function milestone(pts) {
+  level++;
+  flash = 1;
+  banner = { text: pts + "점!", sub: "단계 " + (level + 1) + " · 더 빨라져요", t: 0 };
+  const colors = ["#FFD36B", "#5CC8FF", "#FF8FB1", "#9CFF8F", "#FFFFFF"];
+  for (let i = 0; i < 70; i++) {
+    const a = Math.random() * Math.PI * 2, v = 180 + Math.random() * 380;
+    sparks.push({ x: W / 2, y: H * 0.42, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, t: 0, life: 0.9 + Math.random() * 0.6,
+      c: colors[i % colors.length], s: 3 + Math.random() * 4 });
+  }
+}
+
+function drawEffects(dt) {
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i]; p.t += dt; p.vy += 520 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.c;
+    ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+    if (p.t > p.life) sparks.splice(i, 1);
+  }
+  ctx.globalAlpha = 1;
+  if (flash > 0) { ctx.fillStyle = "rgba(255,255,255," + (flash * 0.35) + ")"; ctx.fillRect(0, 0, W, H); flash = Math.max(0, flash - dt * 2.5); }
+  if (banner) {
+    banner.t += dt;
+    const t = banner.t, a = t < 1.4 ? 1 : Math.max(0, 1 - (t - 1.4) / 0.5);
+    const sc = t < 0.25 ? 0.6 + 1.6 * t : 1 + 0.05 * Math.sin(t * 8);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, H * 0.4); ctx.scale(sc, sc);
+    ctx.textAlign = "center"; ctx.lineWidth = 6; ctx.strokeStyle = "#070D1F";
+    ctx.font = "800 56px sans-serif"; ctx.strokeText(banner.text, 0, 0); ctx.fillStyle = "#FFD36B"; ctx.fillText(banner.text, 0, 0);
+    ctx.font = "700 20px sans-serif"; ctx.lineWidth = 4; ctx.strokeText(banner.sub, 0, 36); ctx.fillStyle = "#DCE6FF"; ctx.fillText(banner.sub, 0, 36);
+    ctx.restore();
+    if (t > 1.9) banner = null;
+  }
+}
+
+function pop(x, y, text, color) { pops.push({ x, y, text, color, t: 0 }); }
+
+function end() {
+  playing = false;
+  const newBest = score > best;
+  if (newBest) { best = score; saveBest(); }
+  document.getElementById("overScore").textContent = score;
+  document.getElementById("overBest").innerHTML = newBest ? "<b style='color:#FFD36B'>최고 기록!</b>" : "최고 기록: " + best + "점";
+  document.getElementById("over").classList.remove("hidden");
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+  drawBg(now);
+  if (playing) {
+    elapsed += dt;
+    plateX += (targetX - plateX) * Math.min(1, dt * 14);
+    plateX = Math.max(minX(), Math.min(maxX(), plateX));
+    spawnT -= dt;
+    if (spawnT <= 0) { spawn(); spawnT = Math.max(0.42, 0.95 - elapsed * 0.006 - caught * 0.004) / (1 + 0.1 * level) * (0.8 + Math.random() * 0.4); }
+    const py = plateY(), pw = plateW();
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.y += it.vy * dt; it.rot += it.vr * dt;
+      if (it.y + it.r * 0.4 >= py - 10 && it.y <= py + 14 && Math.abs(it.x - plateX) < pw / 2 + it.r * 0.5) {
+        items.splice(i, 1);
+        if (it.gem) { curse = CURSE_COUNT; pop(it.x, py - 30, "저주!", "#B9A6FF"); }
+        else { caught++; const pts = it.cursed ? 1 : 2; const before = score; score += pts; if (Math.floor(score / STEP) > Math.floor(before / STEP)) milestone(Math.floor(score / STEP) * STEP); pop(it.x, py - 30, "+" + pts, it.cursed ? "#7FB0FF" : "#FFD36B"); }
+        continue;
+      }
+      if (it.y > H + 40) {
+        items.splice(i, 1);
+        if (!it.gem) { lives--; pop(it.x, H - 30, "놓침!", "#FF7A7A"); if (lives <= 0) { end(); break; } }
+      }
+    }
+    hud();
+  }
+  for (const it of items) it.gem ? drawGem(it.x, it.y, it.r, it.rot, now) : drawBurger(it.x, it.y, it.r, it.rot, it.cursed);
+  drawPlate();
+  drawEffects(dt);
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const p = pops[i]; p.t += dt;
+    ctx.globalAlpha = Math.max(0, 1 - p.t / 0.8); ctx.fillStyle = p.color; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(p.text, p.x, p.y - p.t * 40); ctx.globalAlpha = 1;
+    if (p.t > 0.8) pops.splice(i, 1);
+  }
+  requestAnimationFrame(frame);
+}
+
+function start() {
+  items = []; pops = []; sparks = []; banner = null; flash = 0; level = 0; score = 0; caught = 0; lives = LIVES; curse = 0; elapsed = 0; spawnT = 0.5;
+  plateX = targetX = W / 2; playing = true; hud();
+  for (const id of ["start", "over"]) document.getElementById(id).classList.add("hidden");
+}
+document.getElementById("btnStart").onclick = start;
+document.getElementById("btnRetry").onclick = start;
+requestAnimationFrame(t => { last = t; frame(t); });
+</script>
+</body>
+</html>
