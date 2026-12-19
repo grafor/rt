@@ -30,7 +30,7 @@ HALL_TOP = 3
 # 순위·명예의 전당에서 빼는 계정 (운영자). PlayFab Title player account ID
 EXCLUDE_IDS = {
     "9270FD1C7633D7E9",  # 운영자 1
-    "3189C9AEAD5430B",   # 운영자 2 (받은 값이 15자라 앞부분 일치로 본다)
+    "3189C9AEAD5430B",   # 운영자 2 (PlayFab 에서 확인한 값, 15자가 맞음)
 }
 # 같은 운영자 계정의 PlayFab ID(Master). 실행할 때 Title player ID 로 바꿔 EXCLUDE_IDS 에 더한다 (위 ID 가 틀려도 확실히 빠지게)
 EXCLUDE_MASTER_IDS = ["7E38F469CC467F7F", "F3FED676CC81E843"]
@@ -52,7 +52,7 @@ EXCLUDE_NAME_PREFIXES = ("VPtest",)
 
 def excluded(r):
     eid = ((r.get("Entity") or {}).get("Id") or "").upper()
-    if any(eid == x.upper() or eid.startswith(x.upper()) for x in EXCLUDE_IDS):
+    if any(eid == x.upper() for x in EXCLUDE_IDS):
         return True
     return (r.get("DisplayName") or "").startswith(EXCLUDE_NAME_PREFIXES)
 
