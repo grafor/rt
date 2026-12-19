@@ -1,0 +1,36 @@
+# 순위 초기화 (한 번 돌리기): .github/reset-request.txt 를 바꿔 올리면 순위 4개를 새 버전으로 시작한다.
+# 결과는 reset-log 브랜치의 reset-log.json (https://raw.githubusercontent.com/grafor/rt/reset-log/reset-log.json)
+name: reset-leaderboards
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/reset-request.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          sparse-checkout-cone-mode: false
+      - name: 순위 초기화
+        env:
+          PLAYFAB_TITLE_ID: 167DBE
+          PLAYFAB_SECRET_KEY: ${{ secrets.PLAYFAB_SECRET_KEY }}
+        run: python3 .github/scripts/reset_boards.py out
+      - name: 결과 올리기
+        working-directory: out
+        run: |
+          git init -q -b reset-log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reset-log.json
+          git commit -qm "순위 초기화 결과"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" reset-log
