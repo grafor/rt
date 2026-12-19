@@ -1,10 +1,12 @@
-"""Crate of Eternal 공개 순위표 만들기.
+"""Crate of Eternal 공개 순위표 + 명예의 전당 만들기.
 
-PlayFab 서버 API(비밀 키)로 LeaveScore 리더보드 상위 20명을 읽고,
-이름을 숨긴 사람(통계 NameHidden = 1)은 "익명의 실험체"로 바꿔 JSON 으로 저장한다.
+PlayFab 서버 API(비밀 키)로 리더보드 4개(나가기 점수·최대 기여·막타·접속 시간)의 상위 20명을 읽고,
+이름을 숨긴 사람(통계 NameHidden = 1)은 "익명의 실험체"로 바꿔 leaderboard.json 으로 저장한다.
+명예의 전당(halloffame.json): 매번 부문별 1~3위를 '지금 버전' 몫으로 기억해 두었다가,
+Title Data NowVer 가 바뀌면 직전 기록을 그때 이름 그대로 박제한다.
 비밀 키는 GitHub 저장소 Secrets(PLAYFAB_SECRET_KEY)에만 있고 게임·웹페이지에는 들어가지 않는다.
 
-사용: python leaderboard.py <출력 파일>
+사용: python leaderboard.py <출력 폴더> [이전 halloffame.json]
 """
 import datetime
 import json
@@ -15,10 +17,16 @@ import urllib.request
 TITLE_ID = os.environ.get("PLAYFAB_TITLE_ID", "167DBE")
 SECRET = os.environ["PLAYFAB_SECRET_KEY"]
 BASE = f"https://{TITLE_ID}.playfabapi.com"
-BOARD = "LeaveScore"
+BOARDS = [
+    ("LeaveScore", "나가기 점수"),
+    ("TotalDamage", "최대 기여"),
+    ("LastHits", "막타"),
+    ("PlaySeconds", "접속 시간"),
+]
 HIDDEN_STAT = "NameHidden"
 ANON = "익명의 실험체"
 COUNT = 20
+HALL_TOP = 3
 
 
 def post(path, body, headers):
@@ -32,12 +40,13 @@ def post(path, body, headers):
         return json.load(r)["data"]
 
 
-def main(out_path):
-    token = post("/Authentication/GetEntityToken", {}, {"X-SecretKey": SECRET})["EntityToken"]
-    auth = {"X-EntityToken": token}
-
-    board = post("/Leaderboard/GetLeaderboard",
-                 {"LeaderboardName": BOARD, "StartingPosition": 1, "PageSize": COUNT}, auth)
+def read_board(name, auth):
+    try:
+        board = post("/Leaderboard/GetLeaderboard",
+                     {"LeaderboardName": name, "StartingPosition": 1, "PageSize": COUNT}, auth)
+    except Exception as e:  # noqa: BLE001  (리더보드가 아직 없으면 빈 목록)
+        print(f"{name} 읽기 실패:", e)
+        return []
     rows = board.get("Rankings") or []
 
     # 이름 공개 여부. 못 읽으면 전부 가린다 (실수로 드러나지 않게)
@@ -52,29 +61,70 @@ def main(out_path):
                     if st.get("Name") == HIDDEN_STAT and (st.get("Scores") or ["0"])[0] == "1":
                         hidden.add(es["EntityKey"]["Id"])
         except Exception as e:  # noqa: BLE001
-            print("NameHidden 읽기 실패, 이름을 모두 가림:", e)
+            print(f"{name}: NameHidden 읽기 실패, 이름을 모두 가림:", e)
             hidden = {k["Id"] for k in keys}
 
-    entries = []
+    out = []
     for r in rows:
-        eid = (r.get("Entity") or {}).get("Id")
-        h = eid in hidden
-        entries.append({
+        h = (r.get("Entity") or {}).get("Id") in hidden
+        out.append({
             "rank": r.get("Rank"),
             "name": ANON if h else (r.get("DisplayName") or "손님"),
             "score": int((r.get("Scores") or ["0"])[0]),
             "hidden": h,
         })
+    print(f"{name}: {len(out)}명 ({sum(e['hidden'] for e in out)}명 이름 숨김)")
+    return out
 
+
+def now_version():
+    try:
+        d = post("/Server/GetTitleData", {"Keys": ["NowVer"]}, {"X-SecretKey": SECRET})
+        return ((d.get("Data") or {}).get("NowVer") or "").strip() or None
+    except Exception as e:  # noqa: BLE001
+        print("NowVer 읽기 실패:", e)
+        return None
+
+
+def main(out_dir, prev_hall_path):
+    token = post("/Authentication/GetEntityToken", {}, {"X-SecretKey": SECRET})["EntityToken"]
+    auth = {"X-EntityToken": token}
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ver = now_version()
+
+    boards = {name: read_board(name, auth) for name, _ in BOARDS}
+    titles = {name: title for name, title in BOARDS}
     data = {
-        "updatedUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "entries": entries,
+        "updatedUtc": now,
+        "version": ver,
+        "titles": titles,
+        "boards": boards,
+        "entries": boards["LeaveScore"],  # 예전 페이지·게임 호환
     }
-    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as f:
+
+    # 명예의 전당
+    hall = {"currentVer": None, "current": {}, "seasons": []}
+    if prev_hall_path and os.path.exists(prev_hall_path):
+        try:
+            with open(prev_hall_path, encoding="utf-8") as f:
+                hall.update(json.load(f))
+        except Exception as e:  # noqa: BLE001
+            print("이전 명예의 전당 읽기 실패:", e)
+    if ver and hall.get("currentVer") and hall["currentVer"] != ver and hall.get("current"):
+        hall["seasons"].insert(0, {"ver": hall["currentVer"], "endedUtc": now, "boards": hall["current"]})
+        print(f"버전 {hall['currentVer']} -> {ver}: 명예의 전당 박제")
+    if ver:
+        hall["currentVer"] = ver
+        hall["current"] = {name: rows[:HALL_TOP] for name, rows in boards.items()}
+    hall["titles"] = titles
+    hall["updatedUtc"] = now
+
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "leaderboard.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
-    print(f"{len(entries)}명 저장 ({len(hidden)}명 이름 숨김)")
+    with open(os.path.join(out_dir, "halloffame.json"), "w", encoding="utf-8") as f:
+        json.dump(hall, f, ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "leaderboard.json")
+    main(sys.argv[1] if len(sys.argv) > 1 else "out", sys.argv[2] if len(sys.argv) > 2 else None)
