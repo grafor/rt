@@ -1,0 +1,29 @@
+{
+ "utc": "2026-12-19T19:28:24Z",
+ "results": {
+  "LeaveScore": {
+   "statistic": {
+    "Version": 1
+   }
+  },
+  "TotalDamage": {
+   "statistic": {
+    "Version": 1
+   }
+  },
+  "LastHits": {
+   "statistic": {
+    "Version": 1
+   }
+  },
+  "PlaySeconds": {
+   "statistic": {
+    "Version": 1
+   }
+  }
+ },
+ "titlePlayerIds": {
+  "7E38F469CC467F7F": "9270FD1C7633D7E9",
+  "F3FED676CC81E843": "3189C9AEAD5430B"
+ }
+}
