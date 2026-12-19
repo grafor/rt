@@ -27,6 +27,20 @@ HIDDEN_STAT = "NameHidden"
 ANON = "익명의 실험체"
 COUNT = 20
 HALL_TOP = 3
+# 순위·명예의 전당에서 빼는 계정 (운영자). PlayFab Title player account ID
+EXCLUDE_IDS = {
+    "9270FD1C7633D7E9",  # 운영자 1
+    "3189C9AEAD5430B",   # 운영자 2
+}
+# 에디터 MPPM 가상 플레이어 테스트 계정 이름 (새 게임은 에디터에서 순위를 안 보내지만, 예전 기록을 가린다)
+EXCLUDE_NAME_PREFIXES = ("VPtest",)
+
+
+def excluded(r):
+    eid = ((r.get("Entity") or {}).get("Id") or "").upper()
+    if any(eid == x.upper() or eid.startswith(x.upper()) for x in EXCLUDE_IDS):
+        return True
+    return (r.get("DisplayName") or "").startswith(EXCLUDE_NAME_PREFIXES)
 
 
 def post(path, body, headers):
@@ -43,11 +57,11 @@ def post(path, body, headers):
 def read_board(name, auth):
     try:
         board = post("/Leaderboard/GetLeaderboard",
-                     {"LeaderboardName": name, "StartingPosition": 1, "PageSize": COUNT}, auth)
+                     {"LeaderboardName": name, "StartingPosition": 1, "PageSize": COUNT + 10}, auth)
     except Exception as e:  # noqa: BLE001  (리더보드가 아직 없으면 빈 목록)
         print(f"{name} 읽기 실패:", e)
         return []
-    rows = board.get("Rankings") or []
+    rows = [r for r in (board.get("Rankings") or []) if not excluded(r)][:COUNT]
 
     # 이름 공개 여부. 못 읽으면 전부 가린다 (실수로 드러나지 않게)
     keys = [r["Entity"] for r in rows if r.get("Entity")]
@@ -68,7 +82,7 @@ def read_board(name, auth):
     for r in rows:
         h = (r.get("Entity") or {}).get("Id") in hidden
         out.append({
-            "rank": r.get("Rank"),
+            "rank": len(out) + 1,  # 운영자·테스트 계정을 뺀 뒤 순위를 다시 매긴다
             "name": ANON if h else ((r.get("DisplayName") or "").rstrip("#") or "손님"),  # 1~2글자 닉네임은 # 을 채워 저장됨
             "score": int((r.get("Scores") or ["0"])[0]),
             "hidden": h,
