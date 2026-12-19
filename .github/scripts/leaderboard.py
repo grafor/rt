@@ -69,7 +69,7 @@ def read_board(name, auth):
         h = (r.get("Entity") or {}).get("Id") in hidden
         out.append({
             "rank": r.get("Rank"),
-            "name": ANON if h else (r.get("DisplayName") or "손님"),
+            "name": ANON if h else ((r.get("DisplayName") or "").rstrip("#") or "손님"),  # 1~2글자 닉네임은 # 을 채워 저장됨
             "score": int((r.get("Scores") or ["0"])[0]),
             "hidden": h,
         })
