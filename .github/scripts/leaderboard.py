@@ -30,8 +30,22 @@ HALL_TOP = 3
 # 순위·명예의 전당에서 빼는 계정 (운영자). PlayFab Title player account ID
 EXCLUDE_IDS = {
     "9270FD1C7633D7E9",  # 운영자 1
-    "3189C9AEAD5430B",   # 운영자 2
+    "3189C9AEAD5430B",   # 운영자 2 (받은 값이 15자라 앞부분 일치로 본다)
 }
+# 같은 운영자 계정의 PlayFab ID(Master). 실행할 때 Title player ID 로 바꿔 EXCLUDE_IDS 에 더한다 (위 ID 가 틀려도 확실히 빠지게)
+EXCLUDE_MASTER_IDS = ["7E38F469CC467F7F", "F3FED676CC81E843"]
+
+
+def resolve_master_ids():
+    for pid in EXCLUDE_MASTER_IDS:
+        try:
+            d = post("/Server/GetUserAccountInfo", {"PlayFabId": pid}, {"X-SecretKey": SECRET})
+            tp = (((d.get("UserInfo") or {}).get("TitleInfo") or {}).get("TitlePlayerAccount") or {}).get("Id")
+            if tp:
+                EXCLUDE_IDS.add(tp)
+                print(f"제외 계정 {pid} -> title player {tp}")
+        except Exception as e:  # noqa: BLE001
+            print(f"제외 계정 {pid} 조회 실패 (비밀 키 API 허용 목록 확인):", e)
 # 에디터 MPPM 가상 플레이어 테스트 계정 이름 (새 게임은 에디터에서 순위를 안 보내지만, 예전 기록을 가린다)
 EXCLUDE_NAME_PREFIXES = ("VPtest",)
 
@@ -105,6 +119,7 @@ def main(out_dir, prev_hall_path):
     auth = {"X-EntityToken": token}
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     ver = now_version()
+    resolve_master_ids()
 
     boards = {name: read_board(name, auth) for name, _ in BOARDS}
     titles = {name: title for name, title in BOARDS}
