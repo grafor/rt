@@ -1,0 +1,43 @@
+# Crate of Eternal 공개 순위표: 5분마다 PlayFab 에서 상위 20명을 읽어
+# 'leaderboard' 브랜치의 leaderboard.json 하나로 덮어쓴다 (커밋 1개를 매번 강제로 바꿔서 기록이 쌓이지 않는다).
+# 게임·웹페이지는 https://raw.githubusercontent.com/grafor/rt/leaderboard/leaderboard.json 을 읽는다.
+# 필요한 것: 저장소 Settings > Secrets and variables > Actions 에 PLAYFAB_SECRET_KEY
+name: leaderboard
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # GitHub 사정에 따라 몇 분 더 늦게 돌 수 있다
+  workflow_dispatch:         # Actions 탭에서 바로 한 번 돌리기
+
+permissions:
+  contents: write
+
+concurrency:
+  group: leaderboard
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github   # 웹 빌드 폴더는 받지 않는다
+          sparse-checkout-cone-mode: false
+
+      - name: PlayFab 에서 순위 읽기
+        env:
+          PLAYFAB_TITLE_ID: 167DBE
+          PLAYFAB_SECRET_KEY: ${{ secrets.PLAYFAB_SECRET_KEY }}
+        run: python3 .github/scripts/leaderboard.py out/leaderboard.json
+
+      - name: leaderboard 브랜치에 덮어쓰기
+        working-directory: out
+        run: |
+          git init -q -b leaderboard
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add leaderboard.json
+          git commit -qm "순위표 갱신"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" leaderboard
