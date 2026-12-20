@@ -43,7 +43,7 @@ html, body { height: 100%; background: #0b0c10; overflow: hidden }
 
 /* 순위표 탭 · 명예의 전당 */
 #lb-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px }
-#lb-tabs button { flex: 1 0 22%; padding: 5px 1px; font-size: 11px; white-space: nowrap; letter-spacing: -0.3px; border: none; border-radius: 5px; background: #2a2e3d; color: #cfd3de; cursor: pointer }
+#lb-tabs button { flex: 1 0 30%; padding: 5px 1px; font-size: 11px; white-space: nowrap; letter-spacing: -0.3px; border: none; border-radius: 5px; background: #2a2e3d; color: #cfd3de; cursor: pointer }
 #lb-tabs button:last-child { flex-basis: 100% }
 #lb-tabs button.on { background: #3a3f55; color: #ffd36b; font-weight: bold }
 #lb-list li.head { color: #ffd36b; font-weight: bold; border-bottom: none; padding-top: 8px }

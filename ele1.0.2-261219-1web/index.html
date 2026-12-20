@@ -38,8 +38,8 @@
     <script>
       (function () {
         var base = "https://raw.githubusercontent.com/grafor/rt/leaderboard/";
-        var boards = ["LeaveScore", "TotalDamage", "LastHits", "PlaySeconds"];
-        var titles = ["나가기 점수", "최대 기여", "막타", "접속 시간"];
+        var boards = ["LeaveScore", "TotalDamage", "LastHits", "PlaySeconds", "Interactions"];
+        var titles = ["나가기 점수", "최대 기여", "막타", "접속 시간", "받은 교류"];
         var tab = 0, data = null, hall = null, season = 0;
         var root = document.documentElement;
         var mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
@@ -71,8 +71,8 @@
         function render() {
           tabs();
           var list = document.getElementById("lb-list");
-          document.getElementById("lb-title").textContent = tab === 4 ? "명예의 전당" : "순위";
-          if (tab === 4) {
+          document.getElementById("lb-title").textContent = tab === boards.length ? "명예의 전당" : "순위";
+          if (tab === boards.length) {
             var ss = (hall && hall.seasons) || [];
             if (!ss.length) { list.innerHTML = "<li>아직 박제된 버전이 없어요. 버전이 바뀌는 순간 부문별 1~3위가 그때 이름 그대로 남아요.</li>"; return; }
             season = Math.min(season, ss.length - 1);
@@ -101,7 +101,7 @@
             if (d.updatedUtc) document.getElementById("lb-time").textContent = "갱신: " + new Date(d.updatedUtc).toLocaleString();
             render();
           }).catch(function () { if (tab !== 4) document.getElementById("lb-list").innerHTML = "<li>순위를 불러오지 못했어요.</li>"; });
-          get("halloffame.json").then(function (h) { hall = h; if (tab === 4) render(); }).catch(function () {});
+          get("halloffame.json").then(function (h) { hall = h; if (tab === boards.length) render(); }).catch(function () {});
         }
         tabs();
         load();

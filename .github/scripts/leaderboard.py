@@ -22,6 +22,7 @@ BOARDS = [
     ("TotalDamage", "최대 기여"),
     ("LastHits", "막타"),
     ("PlaySeconds", "접속 시간"),
+    ("Interactions", "받은 교류"),
 ]
 HIDDEN_STAT = "NameHidden"
 ANON = "익명의 실험체"
