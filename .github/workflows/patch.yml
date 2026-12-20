@@ -1,0 +1,51 @@
+# 패치 (한 번 돌리기): Actions 탭 > patch > Run workflow 에서 새 버전(예: 1.0.3)을 넣고 실행.
+# NowVer 변경 -> 75초 뒤 그 순간 1~3위 명예의 전당 박제 -> 순위 5개·공식 상자 초기화 를 한 번에 한다. 접속자가 없어도 된다.
+# 새 빌드를 rt 에 올리고 NewVerLink 를 맞춘 다음에 돌릴 것 (돌리는 순간부터 옛 버전은 못 들어온다).
+# 결과: leaderboard 브랜치(leaderboard.json·halloffame.json) + patch-log 브랜치(patch-log.json)
+name: patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "새 버전 (예: 1.0.3)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: leaderboard          # 순위표 갱신과 겹치지 않게 차례로 돈다
+  cancel-in-progress: false
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          sparse-checkout-cone-mode: false
+
+      - name: 이전 명예의 전당 가져오기
+        run: |
+          mkdir -p prev
+          git fetch -q --depth 1 origin leaderboard && git show FETCH_HEAD:halloffame.json > prev/halloffame.json || echo "이전 기록 없음"
+
+      - name: NowVer 변경, 박제, 초기화
+        env:
+          PLAYFAB_TITLE_ID: 167DBE
+          PLAYFAB_SECRET_KEY: ${{ secrets.PLAYFAB_SECRET_KEY }}
+          NEW_VER: ${{ inputs.version }}
+        run: python3 .github/scripts/patch.py out prev/halloffame.json "$NEW_VER"
+
+      - name: 결과 올리기
+        working-directory: out
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          mkdir lb log && mv leaderboard.json halloffame.json lb/ && mv patch-log.json log/
+          (cd lb && git init -q -b leaderboard && git add . && git commit -qm "패치 ${{ inputs.version }}" && git push -qf "$url" leaderboard)
+          (cd log && git init -q -b patch-log && git add . && git commit -qm "패치 ${{ inputs.version }}" && git push -qf "$url" patch-log)

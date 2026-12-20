@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: leaderboard
-  cancel-in-progress: true
+  cancel-in-progress: false   # patch 워크플로가 같은 그룹이라, 돌고 있는 패치를 끊지 않게
 
 jobs:
   update:

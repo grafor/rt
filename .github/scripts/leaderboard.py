@@ -140,8 +140,11 @@ def main(out_dir, prev_hall_path):
                 hall.update(json.load(f))
         except Exception as e:  # noqa: BLE001
             print("이전 명예의 전당 읽기 실패:", e)
-    if ver and hall.get("currentVer") and hall["currentVer"] != ver and hall.get("current"):
-        hall["seasons"].insert(0, {"ver": hall["currentVer"], "endedUtc": now, "boards": hall["current"]})
+    # (보통은 patch 워크플로가 바로 박제한다. 이건 NowVer 를 PlayFab 에서 손으로 바꿨을 때의 예비)
+    prev_top = {k: v for k, v in (hall.get("current") or {}).items() if v}  # 빈 부문은 박제하지 않는다
+    done_before = any(s.get("ver") == hall.get("currentVer") for s in hall["seasons"])
+    if ver and hall.get("currentVer") and hall["currentVer"] != ver and prev_top and not done_before:
+        hall["seasons"].insert(0, {"ver": hall["currentVer"], "endedUtc": now, "boards": prev_top})
         print(f"버전 {hall['currentVer']} -> {ver}: 명예의 전당 박제")
     if ver:
         hall["currentVer"] = ver
