@@ -42,21 +42,30 @@ def main(out_dir, prev_hall_path, new_ver):
     new_ver = new_ver.strip()
     if not re.fullmatch(r"\d+(\.\d+)*", new_ver):
         sys.exit(f"새 버전 '{new_ver}' 이 숫자 버전(예: 1.0.3)이 아니에요. 테스트 버전(t)은 이 워크플로로 올리지 않아요.")
-    old_ver = lb.now_version()
-    if old_ver == new_ver:
-        sys.exit(f"NowVer 가 이미 {new_ver} 예요. 아무것도 하지 않았어요.")
-    log = {"utc": utc(), "oldVer": old_ver, "newVer": new_ver}
+    # 같은 버전으로 두 번 돌려 순위·상자를 또 지우지 않게: 지난 patch-log 가 같은 버전이면 멈춘다
+    prev_log_path = os.path.join(os.path.dirname(prev_hall_path or "."), "patch-log.json")
+    if os.path.exists(prev_log_path):
+        with open(prev_log_path, encoding="utf-8") as f:
+            if (json.load(f).get("newVer") or "") == new_ver:
+                sys.exit(f"{new_ver} 패치는 이미 했어요 (patch-log). 아무것도 하지 않았어요.")
 
     hall = {"currentVer": None, "current": {}, "seasons": []}
     if prev_hall_path and os.path.exists(prev_hall_path):
         with open(prev_hall_path, encoding="utf-8") as f:
             hall.update(json.load(f))
 
-    # 1) NowVer
-    lb.post("/Server/SetTitleData", {"Key": "NowVer", "Value": new_ver}, {"X-SecretKey": lb.SECRET})
-    print(f"NowVer {old_ver} -> {new_ver}")
-    print(f"{WAIT_SEC}초 기다림 (게임들이 저장을 멈추도록)")
-    time.sleep(WAIT_SEC)
+    old_ver = lb.now_version()
+    if old_ver == new_ver:
+        # NowVer 를 PlayFab 에서 먼저 손으로 바꿨으면: 지난 버전은 명예의 전당에 적힌 버전으로 보고, 박제·초기화만 한다
+        old_ver = hall.get("currentVer") if hall.get("currentVer") != new_ver else None
+        print(f"NowVer 가 이미 {new_ver} 예요. 박제(지난 버전 {old_ver})와 초기화만 해요.")
+    else:
+        # 1) NowVer
+        lb.post("/Server/SetTitleData", {"Key": "NowVer", "Value": new_ver}, {"X-SecretKey": lb.SECRET})
+        print(f"NowVer {old_ver} -> {new_ver}")
+        print(f"{WAIT_SEC}초 기다림 (게임들이 저장을 멈추도록)")
+        time.sleep(WAIT_SEC)
+    log = {"utc": utc(), "oldVer": old_ver, "newVer": new_ver}
 
     # 2) 박제
     token = lb.post("/Authentication/GetEntityToken", {}, {"X-SecretKey": lb.SECRET})["EntityToken"]
@@ -64,7 +73,7 @@ def main(out_dir, prev_hall_path, new_ver):
     lb.resolve_master_ids()
     boards = {name: lb.read_board(name, auth) for name, _ in lb.BOARDS}
     top = {name: rows[:lb.HALL_TOP] for name, rows in boards.items() if rows}
-    season_ver = old_ver or hall.get("currentVer")
+    season_ver = old_ver
     if top and season_ver and not any(s.get("ver") == season_ver for s in hall["seasons"]):
         hall["seasons"].insert(0, {"ver": season_ver, "endedUtc": utc(), "boards": top})
         log["snapshot"] = {k: len(v) for k, v in top.items()}

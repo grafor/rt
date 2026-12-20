@@ -32,6 +32,7 @@ jobs:
         run: |
           mkdir -p prev
           git fetch -q --depth 1 origin leaderboard && git show FETCH_HEAD:halloffame.json > prev/halloffame.json || echo "이전 기록 없음"
+          git fetch -q --depth 1 origin patch-log && git show FETCH_HEAD:patch-log.json > prev/patch-log.json || echo "이전 패치 기록 없음"
 
       - name: NowVer 변경, 박제, 초기화
         env:
