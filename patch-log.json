@@ -1,0 +1,38 @@
+{
+ "utc": "2026-12-20T20:00:52Z",
+ "oldVer": null,
+ "newVer": "1.0.3",
+ "snapshot": null,
+ "reset": {
+  "LeaveScore": {
+   "statistic": {
+    "Version": 2
+   }
+  },
+  "TotalDamage": {
+   "statistic": {
+    "Version": 2
+   }
+  },
+  "LastHits": {
+   "statistic": {
+    "Version": 2
+   }
+  },
+  "PlaySeconds": {
+   "statistic": {
+    "Version": 2
+   }
+  },
+  "Interactions": {
+   "statistic": {
+    "Version": 1
+   }
+  },
+  "BoxProgress": {
+   "statistic": {
+    "Version": 1
+   }
+  }
+ }
+}
