@@ -1,0 +1,52 @@
+body { padding: 0; margin: 0 }
+#unity-container { position: absolute }
+#unity-container.unity-desktop { left: 50%; top: 50%; transform: translate(-50%, -50%) }
+#unity-container.unity-mobile { position: fixed; width: 100%; height: 100% }
+#unity-canvas { background: #1F1F20 }
+.unity-mobile #unity-canvas { width: 100%; height: 100% }
+#unity-loading-bar { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none }
+#unity-logo { width: 154px; height: 130px; background: url('katja-logo.png') no-repeat center; image-rendering: pixelated }
+#unity-progress-bar-empty { width: 141px; height: 18px; margin-top: 10px; margin-left: 6.5px; background: url('progress-bar-empty-dark.png') no-repeat center }
+#unity-progress-bar-full { width: 0%; height: 18px; margin-top: 10px; background: url('progress-bar-full-dark.png') no-repeat center }
+#unity-footer { position: relative }
+.unity-mobile #unity-footer { display: none }
+#unity-logo-title-footer { float:left; width: 102px; height: 38px; background: url('unity-logo-title-footer.png') no-repeat center }
+#unity-build-title { float: right; margin-right: 10px; line-height: 38px; font-family: arial; font-size: 18px }
+#unity-fullscreen-button { cursor:pointer; float: right; width: 38px; height: 38px; background: url('fullscreen-button.png') no-repeat center }
+#unity-warning { position: absolute; left: 50%; top: 5%; transform: translate(-50%); background: white; padding: 10px; display: none }
+
+/* Crate of Eternal: PC 웹에서는 세로(9:16) 화면을 가운데 기둥으로, 양옆은 어둡게. 휴대폰은 꽉 채움 */
+html, body { height: 100%; background: #0b0c10; overflow: hidden }
+#unity-container.unity-desktop { position: fixed }
+.unity-desktop #unity-footer { display: none }
+.unity-desktop #unity-canvas { display: block; box-shadow: 0 0 40px rgba(0,0,0,0.6) }
+
+/* 웹 순위표: 게임이 뜨기 전에도 보인다 (PC = 기둥 오른쪽, 휴대폰 = 왼쪽 '순위' 탭을 눌러 열기) */
+#lb-panel { position: fixed; top: 50%; right: 8px; transform: translateY(-50%); width: 260px; max-height: 86vh; overflow-y: auto;
+  background: rgba(20,22,30,0.94); color: #e8e8ee; border: 1px solid #2c3040; border-radius: 10px; padding: 12px 14px;
+  font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; font-size: 14px; z-index: 10; box-sizing: border-box }
+#lb-panel h2 { margin: 0 0 4px; font-size: 18px; text-align: center }
+#lb-note { margin: 0 0 10px; font-size: 11px; color: #9aa0b0; text-align: center }
+#lb-list { list-style: none; margin: 0; padding: 0 }
+#lb-list li { display: flex; gap: 8px; padding: 4px 2px; border-bottom: 1px solid rgba(255,255,255,0.06) }
+#lb-list .r { width: 30px; color: #ffd36b; font-weight: bold }
+#lb-list .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#lb-list .n.anon { color: #9aa0b0; font-style: italic }
+#lb-list .s { font-variant-numeric: tabular-nums }
+#lb-time { margin-top: 8px; font-size: 11px; color: #9aa0b0; text-align: center }
+#lb-close, #lb-tab { display: none }
+.lb-mobile #lb-panel { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(86vw, 340px); display: none }
+.lb-mobile.lb-open #lb-panel { display: block }
+.lb-mobile #lb-close { display: block; width: 100%; margin-top: 10px; padding: 8px; font-size: 15px; border-radius: 6px; border: none; background: #3a3f55; color: #fff }
+.lb-mobile #lb-tab { display: block; position: fixed; left: 0; top: 38%; z-index: 9; padding: 10px 6px; writing-mode: vertical-rl;
+  background: rgba(0,0,0,0.55); color: #ffd36b; border: none; border-radius: 0 8px 8px 0; font-size: 13px; font-weight: bold }
+
+/* 순위표 탭 · 명예의 전당 */
+#lb-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px }
+#lb-tabs button { flex: 1 0 30%; padding: 5px 1px; font-size: 11px; white-space: nowrap; letter-spacing: -0.3px; border: none; border-radius: 5px; background: #2a2e3d; color: #cfd3de; cursor: pointer }
+#lb-tabs button:last-child { flex-basis: 100% }
+#lb-tabs button.on { background: #3a3f55; color: #ffd36b; font-weight: bold }
+#lb-list li.head { color: #ffd36b; font-weight: bold; border-bottom: none; padding-top: 8px }
+#lb-list li.ver { justify-content: space-between; align-items: center; border-bottom: none }
+#lb-list li.ver button { border: none; background: #2a2e3d; color: #fff; border-radius: 4px; padding: 2px 8px; cursor: pointer }
+#lb-font { margin: 8px 0 0; font-size: 11px; color: #8a93a6 } #lb-font a { color: #8a93a6 }
