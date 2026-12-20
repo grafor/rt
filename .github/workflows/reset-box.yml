@@ -1,0 +1,24 @@
+# 공식 공유 상자만 흰 상자부터 다시 (한 번 돌리기): Actions 탭 > reset-box > Run workflow.
+# 순위는 그대로. 게임을 켜 둔 사람이 있으면 그 방이 예전 상자를 다시 저장하니, 모두 나간 뒤에 돌릴 것.
+name: reset-box
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          sparse-checkout-cone-mode: false
+      - name: 상자 초기화
+        env:
+          PLAYFAB_TITLE_ID: 167DBE
+          PLAYFAB_SECRET_KEY: ${{ secrets.PLAYFAB_SECRET_KEY }}
+        run: python3 .github/scripts/reset_box.py
