@@ -1,6 +1,6 @@
 # 패치 (한 번 돌리기): Actions 탭 > patch > Run workflow 에서 새 버전(예: 1.0.3)을 넣고 실행.
 # NowVer 변경 -> 75초 뒤 그 순간 1~3위 명예의 전당 박제 -> 순위 5개·공식 상자 초기화 를 한 번에 한다. 접속자가 없어도 된다.
-# 새 빌드를 rt 에 올리고 NewVerLink 를 맞춘 다음에 돌릴 것 (돌리는 순간부터 옛 버전은 못 들어온다).
+# 새 빌드를 rt 에 올린 다음에 돌릴 것 (돌리는 순간부터 옛 버전은 못 들어온다). NewVerLink 도 그 빌드 주소로 같이 바뀐다.
 # 결과: leaderboard 브랜치(leaderboard.json·halloffame.json) + patch-log 브랜치(patch-log.json)
 name: patch
 
@@ -10,6 +10,10 @@ on:
       version:
         description: "새 버전 (예: 1.0.3)"
         required: true
+      folder:
+        description: "웹 빌드 폴더 (비우면 rt 의 ele<버전>-... 중 가장 최근 것)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -39,7 +43,8 @@ jobs:
           PLAYFAB_TITLE_ID: 167DBE
           PLAYFAB_SECRET_KEY: ${{ secrets.PLAYFAB_SECRET_KEY }}
           NEW_VER: ${{ inputs.version }}
-        run: python3 .github/scripts/patch.py out prev/halloffame.json "$NEW_VER"
+          FOLDER: ${{ inputs.folder }}
+        run: python3 .github/scripts/patch.py out prev/halloffame.json "$NEW_VER" "$FOLDER"
 
       - name: 결과 올리기
         working-directory: out

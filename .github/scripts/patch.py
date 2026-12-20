@@ -13,6 +13,7 @@ import datetime
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -21,6 +22,21 @@ import leaderboard as lb  # noqa: E402
 
 RESET_NAMES = ["LeaveScore", "TotalDamage", "LastHits", "PlaySeconds", "Interactions", "BoxProgress"]
 WAIT_SEC = int(os.environ.get("PATCH_WAIT_SEC", "75"))
+PAGES = "https://grafor.github.io/rt/"
+
+
+def build_folder(new_ver, given):
+    """NewVerLink 에 쓸 웹 빌드 폴더. 비워 두면 저장소 맨 위에서 ele<버전>-* 폴더 중 이름이 가장 뒤인 것"""
+    names = subprocess.run(["git", "ls-tree", "-d", "--name-only", "HEAD"], capture_output=True, text=True, check=True).stdout.split()
+    if given:
+        given = given.strip().strip("/")
+        if given not in names:
+            sys.exit(f"빌드 폴더 '{given}' 이 rt 에 없어요. 먼저 올리세요. 아무것도 하지 않았어요.")
+        return given
+    found = sorted(n for n in names if n.startswith(f"ele{new_ver}-"))
+    if not found:
+        sys.exit(f"rt 에 ele{new_ver}-... 빌드 폴더가 없어요. 빌드를 먼저 올리세요. 아무것도 하지 않았어요.")
+    return found[-1]
 
 
 def utc():
@@ -38,10 +54,11 @@ def reset(name, auth):
             return {"statistic_error": str(e1), "leaderboard_error": str(e2)}
 
 
-def main(out_dir, prev_hall_path, new_ver):
+def main(out_dir, prev_hall_path, new_ver, folder=""):
     new_ver = new_ver.strip()
     if not re.fullmatch(r"\d+(\.\d+)*", new_ver):
         sys.exit(f"새 버전 '{new_ver}' 이 숫자 버전(예: 1.0.3)이 아니에요. 테스트 버전(t)은 이 워크플로로 올리지 않아요.")
+    link = PAGES + build_folder(new_ver, folder) + "/index.html"
     # 같은 버전으로 두 번 돌려 순위·상자를 또 지우지 않게: 지난 patch-log 가 같은 버전이면 멈춘다
     prev_log_path = os.path.join(os.path.dirname(prev_hall_path or "."), "patch-log.json")
     if os.path.exists(prev_log_path):
@@ -54,6 +71,10 @@ def main(out_dir, prev_hall_path, new_ver):
         with open(prev_hall_path, encoding="utf-8") as f:
             hall.update(json.load(f))
 
+    # 0) 받는 주소 먼저 (옛 버전 화면의 "최신 버전 받기"가 새 빌드로 가게)
+    lb.post("/Server/SetTitleData", {"Key": "NewVerLink", "Value": link}, {"X-SecretKey": lb.SECRET})
+    print("NewVerLink ->", link)
+
     old_ver = lb.now_version()
     if old_ver == new_ver:
         # NowVer 를 PlayFab 에서 먼저 손으로 바꿨으면: 지난 버전은 명예의 전당에 적힌 버전으로 보고, 박제·초기화만 한다
@@ -65,7 +86,7 @@ def main(out_dir, prev_hall_path, new_ver):
         print(f"NowVer {old_ver} -> {new_ver}")
         print(f"{WAIT_SEC}초 기다림 (게임들이 저장을 멈추도록)")
         time.sleep(WAIT_SEC)
-    log = {"utc": utc(), "oldVer": old_ver, "newVer": new_ver}
+    log = {"utc": utc(), "oldVer": old_ver, "newVer": new_ver, "newVerLink": link}
 
     # 2) 박제
     token = lb.post("/Authentication/GetEntityToken", {}, {"X-SecretKey": lb.SECRET})["EntityToken"]
@@ -104,4 +125,4 @@ def main(out_dir, prev_hall_path, new_ver):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], sys.argv[3])
+    main(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "")
