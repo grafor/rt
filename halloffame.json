@@ -1,0 +1,59 @@
+{
+ "currentVer": "1.0.3",
+ "current": {
+  "LeaveScore": [
+   {
+    "rank": 1,
+    "name": "111",
+    "score": 475830,
+    "hidden": false
+   }
+  ],
+  "TotalDamage": [
+   {
+    "rank": 1,
+    "name": "111",
+    "score": 475830,
+    "hidden": false
+   }
+  ],
+  "LastHits": [
+   {
+    "rank": 1,
+    "name": "ranlu",
+    "score": 16,
+    "hidden": false
+   },
+   {
+    "rank": 2,
+    "name": "111",
+    "score": 4,
+    "hidden": false
+   }
+  ],
+  "PlaySeconds": [
+   {
+    "rank": 1,
+    "name": "ranlu",
+    "score": 1231,
+    "hidden": false
+   },
+   {
+    "rank": 2,
+    "name": "111",
+    "score": 387,
+    "hidden": false
+   }
+  ],
+  "Interactions": []
+ },
+ "seasons": [],
+ "titles": {
+  "LeaveScore": "나가기 점수",
+  "TotalDamage": "최대 기여",
+  "LastHits": "막타",
+  "PlaySeconds": "접속 시간",
+  "Interactions": "받은 교류"
+ },
+ "updatedUtc": "2026-12-26T07:51:15Z"
+}
